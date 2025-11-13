@@ -1,0 +1,13 @@
+pandas
+numpy
+matplotlib
+plotnine
+networkx
+openpyxl
+xlsxwriter
+ipykernel
+plotly
+countryinfo
+polars
+pyarrow
+pycountry

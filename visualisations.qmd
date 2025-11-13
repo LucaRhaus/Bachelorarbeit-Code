@@ -1,0 +1,325 @@
+---
+title: "BA Thesis - Visualisation"
+author: "Luca Reininghaus"
+format: html
+editor: visual
+---
+
+# Network Visualisations
+
+## Load libraries
+
+```{r}
+library(ggplot2)
+library(tidyverse)
+library(arrow)
+library(ggrepel)
+# library(hrbrthemes)
+library(ggpubr)
+library(scales)
+# library(openxlsx)
+
+# export_path <- "./exported_data/plots/2019/"
+export_path <- "./../Thesis/Graphics/"
+# import_path <- "./exported_data/2019/"
+import_path <- "./exported_data/"
+
+if(dir.exists(export_path) == F){
+  dir.create(export_path)
+}
+
+```
+
+## Load Data
+
+```{r}
+raw_silicon_graph_degrees <- read.csv(file = paste0(import_path, "raw_silicon_graph_degrees.csv"))
+refined_silicon_graph_degrees <- read.csv(file = paste0(import_path, "refined_silicon_graph_degrees.csv"))
+silicon_graph_degrees <- read.csv(file = paste0(import_path, "silicon_graph_degrees.csv"))
+hydrogen_degrees <- read.csv(file = paste0(import_path, "hydrogen_graph_degrees.csv"))
+equipment_graph_degrees <- read.csv(file = paste0(import_path, "equipment_graph_degrees.csv"))
+sc_graph_degrees <- read.csv(file = paste0(import_path, "sc_graph_degrees.csv"))
+
+patent_graph_degrees <- read.csv(file = paste0(import_path, "patent_network_transnational_degrees.csv"))
+# patent_graph_degrees <- read.csv(file = paste0(import_path, "patent_network_transnational_degrees.csv"))
+
+```
+
+## Plotting Method
+
+```{r}
+plot_in_out_degree <- function(df, year, xlim, ylim, plot_title, label_list){
+  
+  if(year == 2017){
+    dataframe <- data.frame(node = df$node, in_degree = df$in_degree_2017, out_degree = df$out_degree_2017)
+  }else if(year == 2023){
+    dataframe <- data.frame(node = df$node, in_degree = df$in_degree_2023, out_degree = df$out_degree_2023)
+  }else{
+    dataframe <- df
+  }
+  
+  dataframe$label <- ifelse(dataframe$node %in% label_list, yes = T, no = F)
+  
+  plt <- dataframe %>% ggplot(aes(label = node)) +
+    geom_point(aes(x = in_degree, y = out_degree), shape = 16, size = 1.5, colour = "#121212") +
+    scale_x_sqrt(#limits = c(1, xlim), 
+                 labels = comma_format()) +
+    scale_y_sqrt(#limits = c(1, ylim), 
+                 labels = comma_format()) +
+    geom_label_repel(data = dataframe %>% filter(label == T),
+                     aes(x = in_degree, y = out_degree), 
+                     size = 2, 
+                     label.padding = unit(0.2, "lines"),
+                     nudge_y = -1,
+                     min.segment.length = 0.15,
+                     max.iter = 100000,
+                     max.overlaps = 5#, 
+                     #point.padding = unit(3, "lines")
+                     ) +
+    ggtitle(plot_title) +
+    xlab("Imports (In-Degree) [million USD]") + 
+    ylab("Exports (Out-Degree) [million USD]") +
+    # theme_ipsum()
+    theme(plot.title = element_text(hjust = 0.5, colour = "#121212", face = "bold"),
+          axis.title = element_text(hjust = 0.5, colour = "#121212"),
+          rect = element_rect(fill = "white"),
+          panel.background = element_rect(fill = "white"),
+          panel.grid.major = element_line(colour = "darkgrey"),
+          panel.grid.minor = element_line(colour = "lightgrey"),
+          line = element_line(colour = "darkgrey")
+          )
+
+  return(plt)
+}
+
+get_combined_plots <-function(df, plot_title){
+  
+  df <- df %>% drop_na()
+  
+  df$out_degree_2017 <- (df$out_degree_2017 + 1) / 1000
+  df$in_degree_2017 <- (df$in_degree_2017 + 1) / 1000
+  df$out_degree_2023 <- (df$out_degree_2023 + 1) / 1000
+  df$in_degree_2023 <- (df$in_degree_2023 + 1) / 1000
+  
+  
+  max_out <- max(max(df$out_degree_2017), max(df$out_degree_2023))
+  max_in <- max(max(df$in_degree_2017), max(df$in_degree_2023))
+  
+  out_limit_17 <- max(df$out_degree_2017) / 8
+  in_limit_17 <- max(df$in_degree_2017) / 8
+  out_limit_23 <- max(df$out_degree_2023) / 8
+  in_limit_23 <- max(df$in_degree_2023) / 8
+  
+  labels <- (df %>% filter((out_degree_2017 >= out_limit_17 |
+                          in_degree_2017 >= in_limit_17) |
+                          (out_degree_2023 >= out_limit_23 |
+                          in_degree_2023 >= in_limit_23)))$node
+  
+  plt1 <- plot_in_out_degree(df, 2017, xlim = max_in, ylim = max_out, "2017", label_list = labels)
+  plt2 <- plot_in_out_degree(df, 2023, xlim = max_in, ylim = max_out, "2023", label_list = labels) + theme(axis.title.y = element_blank())
+  
+  combined_plot <- ggarrange(plt1, plt2, labels = c("", ""), ncol = 2, nrow = 1)
+  #combined_plot <- annotate_figure(combined_plot, top = text_grob(paste(plot_title, "\n"), color = "#121212", face = "bold", size = 16))
+  return(combined_plot)
+}
+```
+
+## Plot
+
+```{r}
+test_data <- read.csv(file = "./exported_data/test_degrees.csv")
+test_plot <- get_combined_plots(test_data, "Test Trade Network")
+# raw_silicon_plot_2 <- plot_in_out_degree_2(raw_silicon_graph_degrees, "Raw Silicon Trade Network in 2017 / 2023")
+ggsave(paste0(export_path, "testplot.png"), test_plot, width = 10, height = 6)
+test_plot
+# raw_silicon_plot_2
+
+```
+
+```{r}
+
+raw_silicon_plot <- get_combined_plots(raw_silicon_graph_degrees, "Raw Silicon Trade Network")
+# raw_silicon_plot_2 <- plot_in_out_degree_2(raw_silicon_graph_degrees, "Raw Silicon Trade Network in 2017 / 2023")
+ggsave(paste0(export_path, "raw_silicon.png"), raw_silicon_plot, width = 10, height = 6)
+raw_silicon_plot
+# raw_silicon_plot_2
+
+```
+
+```{r}
+
+refined_silicon_plot <- get_combined_plots(refined_silicon_graph_degrees, "Refined Silicon Trade Network")
+ggsave(paste0(export_path, "purified_silicon.png"), refined_silicon_plot, width = 10, height = 6)
+refined_silicon_plot
+
+```
+
+```{r}
+
+silicon_plot <- get_combined_plots(silicon_graph_degrees, "Silicon Trade Network")
+ggsave(paste0(export_path, "silicon.png"), silicon_plot, width = 10, height = 6)
+silicon_plot
+
+```
+
+```{r}
+
+hydrogen_plot <- get_combined_plots(hydrogen_degrees, "Hydrogen-Fluroide Trade Network")
+ggsave(paste0(export_path, "hydrogen.png"), hydrogen_plot, width = 10, height = 6)
+hydrogen_plot
+
+```
+
+```{r}
+
+equipment_plot <- get_combined_plots(equipment_graph_degrees, "Production Equipment Trade Network")
+ggsave(paste0(export_path, "equipment.png"), equipment_plot, width = 10, height = 6)
+equipment_plot
+
+```
+
+```{r}
+
+semiconductors_plot <- get_combined_plots(sc_graph_degrees, "Assembled Semiconductors Trade Network")
+ggsave(paste0(export_path, "assembled_semiconductors.png"), semiconductors_plot, width = 10, height = 6)
+semiconductors_plot
+
+```
+
+## Patent data
+
+```{r}
+# patent_graph_degrees <- read.csv(file = paste0(import_path, "patent_network_degrees.csv"))
+patent_graph_degrees <- read.csv(file = paste0(import_path, "patent_network_transnational_degrees.csv"))
+# patent_graph_degrees <- read.csv(file = paste0(import_path, "patent_network_patents_degrees.csv"))
+
+max_out <- max(patent_graph_degrees$out_degree)
+max_in <- max(patent_graph_degrees$in_degree)
+
+out_limit <- 500
+in_limit <- 20
+
+
+labels <- (patent_graph_degrees %>% filter( (out_degree >= out_limit) |
+                                            (in_degree >= in_limit) ) )$node
+
+patent_plot <- plot_in_out_degree(df = patent_graph_degrees, 
+                                  year = 2019, 
+                                  xlim = max_out+25000, 
+                                  ylim = max_in, 
+                                  label_list = labels, 
+                                  plot_title = "")
+patent_plot <- patent_plot + xlab("Number of Inward Citations (In-Degree)") + 
+    ylab("Number of Outward Citations (Out-Degree)")
+
+ggsave(paste0(export_path, "patent_network.png"), patent_plot, width = 6, height = 6)
+patent_plot
+```
+
+## Frequencies
+
+```{r}
+
+companies_citation_frequency <- read.csv(paste0(import_path, "companies_citation_frequency.csv"))
+
+
+hist <- ggplot(companies_citation_frequency, aes(x = in_degree)) +
+  geom_histogram(bins = 10, fill = "#f2f2f2", color = "black") +
+  scale_y_log10(trans = scales::pseudo_log_trans(base = 10)) + 
+  theme_minimal()
+  
+
+box_stats <- companies_citation_frequency %>%
+  summarize(
+    ymin = quantile(in_degree, 0.00, na.rm = TRUE),
+    lower = quantile(in_degree, 0.25, na.rm = TRUE),
+    middle = quantile(in_degree, 0.50, na.rm = TRUE),
+    upper = quantile(in_degree, 0.75, na.rm = TRUE),
+    ymax = quantile(in_degree, 1.00, na.rm = TRUE)
+  ) %>%
+  pivot_longer(everything(), names_to = "position", values_to = "value") %>%
+  mutate(label = paste0(position, ": ", round(value, 2)))
+
+# ggplot(companies_citation_frequency, aes(x = in_degree)) +
+#   geom_boxplot() +
+#   scale_x_continuous(trans = scales::pseudo_log_trans(base = 10),
+#                      labels = comma_format()) +
+#   geom_point(data = box_stats,  
+#              aes(x = value, y = c(0, -0.4, 0.2, -0.4, 0)),
+#              alpha = 0) +
+#   geom_label(data = box_stats,
+#             aes(x = c(0, 0, 17, 15, 5000), y = c(-0.1, -0.4, 0.4, -0.4, 0.15), label = label),
+#             inherit.aes = FALSE,
+#             min.segment.length = 0,
+#             # vjust = -0.5,
+#             size = 3.5,
+#             # color = "red"
+#             )
+
+boxplot <- companies_citation_frequency %>% ggplot(aes(x=in_degree)) + 
+  geom_boxplot() + 
+  scale_x_continuous(trans = scales::pseudo_log_trans(base = 10),
+                     labels = comma_format()) +
+  theme_minimal()
+
+
+# top 100
+top_100_country_freq <- head(companies_citation_frequency, 100) %>% group_by(country) %>% summarise(`Share of Citations` = sum(in_degree)) %>% mutate(`Share of Citations` = `Share of Citations` / sum(`Share of Citations`) * 100) %>% arrange(desc(`Share of Citations`))
+
+top_100_country_freq_barchart <- head(top_100_country_freq, 10) %>% 
+  ggplot(aes(x = reorder(country, -`Share of Citations`), y = `Share of Citations`)) + 
+  geom_bar(stat = "identity") +
+  ggtitle("Top 100") +
+  xlab("") + ylab("Citation Share (%)") +
+  theme_minimal()
+
+# top 250
+top_250_country_freq <- head(companies_citation_frequency, 250) %>% group_by(country) %>% summarise(`Share of Citations` = sum(in_degree)) %>% mutate(`Share of Citations` = `Share of Citations` / sum(`Share of Citations`) * 100) %>% arrange(desc(`Share of Citations`))
+
+top_250_country_freq_barchart <- head(top_250_country_freq, 10) %>% 
+  ggplot(aes(x = reorder(country, -`Share of Citations`), y = `Share of Citations`)) + 
+  geom_bar(stat = "identity") +
+  ggtitle("Top 250") +
+  xlab("") + ylab("Citation Share (%)") +
+  theme_minimal()
+
+
+# top 500
+top_500_country_freq <- head(companies_citation_frequency, 500) %>% group_by(country) %>% summarise(`Share of Citations` = sum(in_degree)) %>% mutate(`Share of Citations` = `Share of Citations` / sum(`Share of Citations`) * 100) %>% arrange(desc(`Share of Citations`))
+
+top_500_country_freq_barchart <- head(top_500_country_freq, 10) %>% 
+  ggplot(aes(x = reorder(country, -`Share of Citations`), y = `Share of Citations`)) + 
+  geom_bar(stat = "identity") +
+  ggtitle("Top 500") +
+  xlab("") + ylab("Citation Share (%)") + 
+  theme_minimal()
+
+# top 1000
+top_1000_country_freq <- head(companies_citation_frequency, 1000) %>% group_by(country) %>% summarise(`Share of Citations` = sum(in_degree)) %>% mutate(`Share of Citations` = `Share of Citations` / sum(`Share of Citations`) * 100) %>% arrange(desc(`Share of Citations`))
+
+top_1000_country_freq_barchart <- head(top_1000_country_freq, 10) %>% 
+  ggplot(aes(x = reorder(country, -`Share of Citations`), y = `Share of Citations`)) + 
+  geom_bar(stat = "identity") +
+  ggtitle("Top 1000") +
+  xlab("") + ylab("Citation Share (%)") + 
+  theme_minimal()
+
+ggsave(paste0(export_path, "hist_freq_patents.png"), hist, width = 10, height = 6)
+ggsave(paste0(export_path, "boxplot_freq_patents.png"), boxplot, width = 10, height = 6)
+ggsave(paste0(export_path, "top_100_country_freq_barchart.png"), top_100_country_freq_barchart, width = 10, height = 6)
+ggsave(paste0(export_path, "top_1000_country_freq_barchart.png"), top_1000_country_freq_barchart, width = 10, height = 6)
+
+
+hist
+boxplot
+top_100_country_freq_barchart
+top_250_country_freq_barchart
+top_500_country_freq_barchart
+top_1000_country_freq_barchart
+
+combined_frequency_plt <- ggarrange(top_100_country_freq_barchart, top_250_country_freq_barchart, top_500_country_freq_barchart, top_1000_country_freq_barchart, ncol = 2, nrow = 2, labels = list("", "", "", ""))
+
+ggsave(paste0(export_path, "hist_freq_patents.png"), combined_frequency_plt, width = 10, height = 6)
+
+combined_frequency_plt
+```
